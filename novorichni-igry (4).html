@@ -1,0 +1,2345 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Новорічні Ігри — Дурак • Уно • Шахи</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg-dark: #0a1628;
+    --bg-card: #12253d;
+    --accent: #e63946;
+    --gold: #f4d35e;
+    --snow: #e8f4f8;
+    --green: #2a9d8f;
+    --blue: #457b9d;
+    --text: #f1faee;
+    --shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: linear-gradient(180deg, #0a1628 0%, #1a2a4a 40%, #0d1b2a 100%);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+  }
+  .dev-credit {
+    position: fixed;
+    top: 10px;
+    right: 12px;
+    z-index: 3000;
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    color: rgba(168, 218, 220, 0.45);
+    pointer-events: none;
+    font-weight: 500;
+  }
+
+  #snow-container { position: fixed; inset: 0; pointer-events: none; z-index: 1000; overflow: hidden; }
+  .snowflake {
+    position: absolute; color: white; opacity: 0.7;
+    animation: fall linear infinite;
+    text-shadow: 0 0 6px rgba(255,255,255,0.8);
+  }
+  @keyframes fall {
+    0% { transform: translateY(-10vh) rotate(0deg); opacity: 0.8; }
+    100% { transform: translateY(110vh) rotate(360deg); opacity: 0.3; }
+  }
+
+  .screen { display: none; min-height: 100vh; padding: 20px; position: relative; z-index: 1; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; }
+
+  /* ===== AUTH ===== */
+  #auth-screen { justify-content: center; gap: 16px; }
+  .auth-box {
+    background: linear-gradient(145deg, #1b3a5f, #0f2744);
+    border: 2px solid rgba(244,211,94,0.3);
+    border-radius: 24px;
+    padding: 36px 28px;
+    width: 100%;
+    max-width: 380px;
+    box-shadow: var(--shadow);
+  }
+  .auth-box h1 {
+    text-align: center;
+    font-size: 1.8rem;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, #f4d35e, #e63946);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .auth-box .hint { text-align: center; color: #a8dadc; font-size: 0.9rem; margin-bottom: 24px; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 0.85rem; color: #a8dadc; margin-bottom: 6px; }
+  .form-group input {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 2px solid rgba(168,218,220,0.25);
+    background: rgba(10,22,40,0.6);
+    color: var(--text);
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-group input:focus { border-color: var(--gold); }
+  .auth-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+  .auth-tab {
+    flex: 1; padding: 10px; border-radius: 10px; border: 2px solid transparent;
+    background: rgba(18,37,61,0.8); color: #a8dadc; cursor: pointer; font-size: 0.95rem;
+  }
+  .auth-tab.active { border-color: var(--gold); color: var(--gold); background: rgba(244,211,94,0.1); }
+  .auth-error { color: #e63946; font-size: 0.85rem; text-align: center; min-height: 20px; margin-bottom: 8px; }
+
+  /* ===== MENU ===== */
+  #menu { justify-content: center; gap: 20px; padding-top: 40px; }
+  .logo {
+    font-size: clamp(1.8rem, 7vw, 3rem);
+    font-weight: 800;
+    text-align: center;
+    background: linear-gradient(135deg, #f4d35e, #e63946, #a8dadc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: pulse-glow 3s ease-in-out infinite;
+  }
+  @keyframes pulse-glow {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.15); }
+  }
+  .subtitle { color: #a8dadc; font-size: 1rem; text-align: center; margin-bottom: 8px; }
+
+  .user-panel {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+    background: rgba(18,37,61,0.85);
+    border: 1px solid rgba(244,211,94,0.25);
+    border-radius: 16px;
+    padding: 12px 18px;
+    margin-bottom: 12px;
+  }
+  .user-avatar {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: linear-gradient(135deg, #e63946, #f4d35e);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 1.2rem; color: #0a1628;
+  }
+  .user-info { text-align: left; }
+  .user-info .name { font-weight: 700; color: var(--gold); }
+  .user-info .rating-line { font-size: 0.9rem; color: #a8dadc; }
+  .rating-pill {
+    background: linear-gradient(135deg, #2a9d8f, #1a6b63);
+    padding: 4px 12px; border-radius: 20px; font-weight: 700; font-size: 0.95rem;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+
+  .menu-cards {
+    display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; max-width: 920px;
+  }
+  .game-card {
+    background: linear-gradient(145deg, #1b3a5f, #0f2744);
+    border: 2px solid rgba(244,211,94,0.25);
+    border-radius: 20px;
+    padding: 24px 20px;
+    width: 240px;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+  .game-card:hover {
+    transform: translateY(-8px) scale(1.03);
+    border-color: var(--gold);
+    box-shadow: 0 16px 48px rgba(244,211,94,0.25);
+  }
+  .game-card .icon { font-size: 2.8rem; display: block; margin-bottom: 10px; }
+  .game-card h2 { font-size: 1.35rem; color: var(--gold); margin-bottom: 4px; }
+  .game-card p { font-size: 0.85rem; color: #a8dadc; line-height: 1.35; }
+  .badge {
+    position: absolute; top: 10px; right: 10px;
+    background: var(--accent); color: white; font-size: 0.65rem;
+    padding: 3px 8px; border-radius: 10px; font-weight: 600;
+  }
+
+  .menu-actions {
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 8px;
+  }
+
+  /* ===== BUTTONS ===== */
+  .btn {
+    background: linear-gradient(145deg, #e63946, #c1121f);
+    color: white; border: none; padding: 12px 22px; border-radius: 12px;
+    font-size: 1rem; font-weight: 600; cursor: pointer;
+    transition: all 0.2s; box-shadow: 0 4px 12px rgba(230,57,70,0.35);
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+  .btn.secondary {
+    background: linear-gradient(145deg, #457b9d, #1d3557);
+    box-shadow: 0 4px 12px rgba(69,123,157,0.35);
+  }
+  .btn.green {
+    background: linear-gradient(145deg, #2a9d8f, #1a6b63);
+    box-shadow: 0 4px 12px rgba(42,157,143,0.35);
+  }
+  .btn.ghost {
+    background: transparent; border: 1px solid rgba(168,218,220,0.4);
+    color: #a8dadc; box-shadow: none;
+  }
+  .btn.full { width: 100%; }
+
+  .back-btn {
+    margin-top: 16px; background: transparent;
+    border: 1px solid rgba(168,218,220,0.4); color: #a8dadc;
+    padding: 10px 28px; border-radius: 12px; cursor: pointer; font-size: 1rem;
+  }
+  .back-btn:hover { background: rgba(168,218,220,0.1); }
+
+  /* ===== DIFFICULTY / ROOM ===== */
+  #difficulty-screen, #multiplayer-screen, #leaderboard-screen, #room-screen {
+    justify-content: center; gap: 16px;
+  }
+  .diff-title { font-size: 1.6rem; color: var(--gold); margin-bottom: 4px; text-align: center; }
+  .diff-buttons { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 340px; }
+  .diff-btn {
+    background: linear-gradient(145deg, #1b3a5f, #12253d);
+    border: 2px solid rgba(168,218,220,0.3);
+    color: var(--text); padding: 16px 20px; border-radius: 14px;
+    font-size: 1.05rem; cursor: pointer; transition: all 0.25s;
+    display: flex; align-items: center; gap: 12px; text-align: left;
+  }
+  .diff-btn:hover { border-color: var(--gold); transform: scale(1.03); }
+  .diff-btn.easy { border-color: #2a9d8f; }
+  .diff-btn.medium { border-color: #e9c46a; }
+  .diff-btn.hard { border-color: #e63946; }
+  .diff-btn .stars { color: var(--gold); letter-spacing: 2px; }
+
+  .type-buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 12px; }
+  .type-btn {
+    background: rgba(18,37,61,0.9); border: 2px solid rgba(168,218,220,0.3);
+    color: var(--text); padding: 10px 18px; border-radius: 12px; cursor: pointer;
+  }
+  .type-btn.active, .type-btn:hover { border-color: var(--gold); background: rgba(244,211,94,0.15); }
+
+  .room-box {
+    background: linear-gradient(145deg, #1b3a5f, #0f2744);
+    border: 2px solid rgba(244,211,94,0.25);
+    border-radius: 20px; padding: 28px; width: 100%; max-width: 400px;
+    text-align: center;
+  }
+  .room-code {
+    font-size: 2.4rem; font-weight: 800; letter-spacing: 8px;
+    color: var(--gold); margin: 16px 0;
+    font-family: monospace;
+  }
+  .room-status { color: #a8dadc; margin-bottom: 12px; min-height: 24px; }
+
+  /* ===== LEADERBOARD ===== */
+  .lb-table {
+    width: 100%; max-width: 480px;
+    background: rgba(18,37,61,0.85);
+    border-radius: 16px; overflow: hidden;
+    border: 1px solid rgba(244,211,94,0.2);
+  }
+  .lb-row {
+    display: grid; grid-template-columns: 48px 1fr 90px;
+    padding: 12px 16px; align-items: center;
+    border-bottom: 1px solid rgba(168,218,220,0.1);
+  }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-row.me { background: rgba(244,211,94,0.12); }
+  .lb-rank { font-weight: 800; color: var(--gold); text-align: center; }
+  .lb-rank.gold { color: #ffd700; }
+  .lb-rank.silver { color: #c0c0c0; }
+  .lb-rank.bronze { color: #cd7f32; }
+  .lb-name { font-weight: 600; }
+  .lb-rating { text-align: right; color: #2a9d8f; font-weight: 700; }
+  .lb-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .lb-tab {
+    padding: 8px 16px; border-radius: 10px; border: 2px solid transparent;
+    background: rgba(18,37,61,0.8); color: #a8dadc; cursor: pointer; font-size: 0.9rem;
+  }
+  .lb-tab.active { border-color: var(--gold); color: var(--gold); }
+
+  /* ===== GAME COMMON ===== */
+  .game-header {
+    width: 100%; max-width: 900px;
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px; flex-wrap: wrap; gap: 10px;
+  }
+  .game-header h2 { color: var(--gold); font-size: 1.3rem; }
+  .status-bar {
+    background: rgba(18,37,61,0.85); padding: 8px 14px; border-radius: 12px;
+    font-size: 0.9rem; border: 1px solid rgba(244,211,94,0.2);
+  }
+  .game-area { width: 100%; max-width: 900px; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+
+  .card {
+    width: 70px; height: 98px; border-radius: 10px; background: white; color: #111;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 1.05rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.35); cursor: pointer;
+    transition: transform 0.2s; position: relative; border: 2px solid #ddd; flex-shrink: 0;
+  }
+  .card:hover { transform: translateY(-8px); }
+  .card.selected { transform: translateY(-14px); box-shadow: 0 0 0 3px var(--gold); }
+  .card.red { color: #c1121f; }
+  .card.black { color: #111; }
+  .card .suit { font-size: 1.3rem; line-height: 1; }
+  .card .rank { font-size: 1.1rem; }
+  .card.back {
+    background: linear-gradient(145deg, #1d3557, #0d1b2a);
+    border-color: var(--gold); color: var(--gold); font-size: 1.6rem;
+  }
+  .card.hat::after {
+    content: '🎅';
+    position: absolute;
+    top: -12px;
+    right: -8px;
+    font-size: 1.35rem;
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.45));
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .hand { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; min-height: 110px; padding: 8px; }
+  .table-area {
+    background: rgba(10,22,40,0.6); border: 2px dashed rgba(244,211,94,0.25);
+    border-radius: 16px; min-height: 130px; padding: 14px;
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center;
+  }
+  .pair { display: flex; gap: 4px; align-items: center; }
+  .pair .card { width: 60px; height: 86px; font-size: 0.9rem; }
+  .pair .card .suit { font-size: 1.15rem; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+
+  .trump-info {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(18,37,61,0.9); padding: 8px 14px; border-radius: 12px;
+    border: 1px solid rgba(244,211,94,0.3);
+  }
+  .trump-card { width: 46px; height: 64px; font-size: 0.8rem; }
+  .trump-card .suit { font-size: 1rem; }
+
+  .uno-discard { width: 86px; height: 120px; font-size: 1.3rem; }
+  .color-picker { display: none; gap: 12px; margin: 10px 0; justify-content: center; }
+  .color-picker.show { display: flex; }
+  .color-btn {
+    width: 44px; height: 44px; border-radius: 50%; border: 3px solid white; cursor: pointer;
+  }
+  .color-btn:hover { transform: scale(1.12); }
+  .color-btn.red { background: #e63946; }
+  .color-btn.blue { background: #457b9d; }
+  .color-btn.green { background: #2a9d8f; }
+  .color-btn.yellow { background: #f4d35e; }
+
+  #chess-board {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    width: min(90vw, 460px);
+    height: min(90vw, 460px);
+    aspect-ratio: 1 / 1;
+    border: 4px solid var(--gold);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    margin: 0 auto;
+    flex-shrink: 0;
+  }
+  .square {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(1.5rem, 4.5vw, 2.2rem);
+    cursor: pointer;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    line-height: 1;
+  }
+  .board-classic .square.light { background: #f0d9b5; }
+  .board-classic .square.dark { background: #b58863; }
+  .board-winter .square.light { background: #e8f4fc; }
+  .board-winter .square.dark { background: #5b8fb9; }
+  .board-forest .square.light { background: #d4e8c2; }
+  .board-forest .square.dark { background: #4a7c59; }
+  .board-night .square.light { background: #3d4f6f; color: #e0e0e0; }
+  .board-night .square.dark { background: #1a2332; color: #e0e0e0; }
+  .board-candy .square.light { background: #ffe4ec; }
+  .board-candy .square.dark { background: #e63946; color: #fff; }
+  .square.selected { outline: 3px solid var(--gold); outline-offset: -3px; z-index: 1; }
+  .square.possible { box-shadow: inset 0 0 0 4px rgba(42,157,143,0.75); }
+  .square .king-hat {
+    position: absolute;
+    top: 0;
+    right: 1px;
+    font-size: 0.5em;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.5));
+    z-index: 2;
+  }
+  .piece-white {
+    color: #f5f5f5 !important;
+    text-shadow:
+      -1px -1px 0 #222, 1px -1px 0 #222,
+      -1px 1px 0 #222, 1px 1px 0 #222,
+      0 2px 3px rgba(0,0,0,0.35);
+  }
+  .piece-black {
+    color: #050505 !important;
+    -webkit-text-fill-color: #050505;
+    text-shadow: none;
+    filter: contrast(1.2);
+  }
+  .piece-black > span {
+    color: #050505 !important;
+    -webkit-text-fill-color: #050505;
+  }
+
+  .chess-flash {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    background: rgba(0,0,0,0.55);
+  }
+  .chess-flash.show { display: flex; }
+  .chess-flash.check .flash-text {
+    font-size: clamp(3rem, 18vw, 8rem);
+    font-weight: 900;
+    color: #f4d35e;
+    text-shadow: 0 0 30px rgba(244,211,94,0.85), 0 4px 20px rgba(0,0,0,0.6);
+    letter-spacing: 0.08em;
+    animation: flashIn 0.25s ease-out;
+  }
+  .chess-flash.mate .flash-text {
+    font-size: clamp(4rem, 22vw, 10rem);
+    font-weight: 900;
+    color: #ff1515;
+    letter-spacing: 0.12em;
+    text-shadow:
+      0 0 24px rgba(255,0,0,0.95),
+      0 0 60px rgba(255,40,40,0.7),
+      0 8px 28px rgba(0,0,0,0.75);
+    animation: mateBounce 5s ease-in-out forwards;
+  }
+  @keyframes flashIn {
+    from { opacity: 0; transform: scale(0.5); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes mateBounce {
+    0% { opacity: 0; transform: scale(0.3) translateY(-50px); }
+    10% { opacity: 1; transform: scale(1.3) translateY(0); }
+    20% { transform: scale(0.88) translateY(-18px); }
+    32% { transform: scale(1.18) translateY(0); }
+    44% { transform: scale(0.94) translateY(-10px); }
+    56% { transform: scale(1.12) translateY(0); }
+    68% { transform: scale(0.98) translateY(-6px); }
+    80% { opacity: 1; transform: scale(1.06) translateY(0); }
+    100% { opacity: 0; transform: scale(1.35) translateY(-30px); }
+  }
+  .skin-picker {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+    margin: 8px 0 4px; max-width: 480px;
+  }
+  .skin-btn {
+    width: 36px; height: 36px; border-radius: 8px; border: 2px solid rgba(255,255,255,0.2);
+    cursor: pointer; overflow: hidden; padding: 0;
+    display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+  }
+  .skin-btn.active { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(244,211,94,0.4); }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+    display: none; align-items: center; justify-content: center; z-index: 2000; padding: 20px;
+  }
+  .modal.show { display: flex; }
+  .modal-content {
+    background: linear-gradient(145deg, #1b3a5f, #0f2744);
+    border: 2px solid var(--gold); border-radius: 20px;
+    padding: 28px 24px; max-width: 400px; width: 100%; text-align: center;
+  }
+  .modal-content h2 { color: var(--gold); margin-bottom: 10px; font-size: 1.5rem; }
+  .modal-content p { margin-bottom: 20px; color: #a8dadc; line-height: 1.45; }
+  .modal-buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  @media (max-width: 600px) {
+    .card { width: 56px; height: 80px; font-size: 0.9rem; }
+    .game-card { width: 100%; max-width: 300px; }
+  }
+</style>
+</head>
+<body>
+  <div class="dev-credit">durakUNOchess</div>
+  <div id="snow-container"></div>
+
+  <!-- AUTH -->
+  <div id="auth-screen" class="screen active">
+    <div class="auth-box">
+      <h1>🎄 Новорічні Ігри</h1>
+      <p class="hint">Увійдіть або зареєструйтесь, щоб грати<br><small style="opacity:.75">Збережи файл у папку на ПК і відкривай завжди звідти — тоді акаунт запам’ятається</small></p>
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Вхід</button>
+        <button class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Реєстрація</button>
+      </div>
+      <div class="auth-error" id="auth-error"></div>
+      <div class="form-group">
+        <label>Нікнейм</label>
+        <input type="text" id="auth-nick" maxlength="16" placeholder="Ваш нік" autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label>Пароль</label>
+        <input type="password" id="auth-pass" maxlength="32" placeholder="Пароль" autocomplete="current-password">
+      </div>
+      <button class="btn full" id="auth-submit" onclick="submitAuth()">Увійти</button>
+    </div>
+  </div>
+
+  <!-- MENU -->
+  <div id="menu" class="screen">
+    <div class="logo">🎄 Новорічні Ігри</div>
+    <div class="subtitle">Святковий вечір з друзями або ботом</div>
+
+    <div class="user-panel">
+      <div class="user-avatar" id="user-avatar">?</div>
+      <div class="user-info">
+        <div class="name" id="user-name">Гравець</div>
+        <div class="rating-line">Рейтинг: <span class="rating-pill" id="user-rating">⭐ 0</span></div>
+      </div>
+      <button class="btn ghost" style="padding:8px 14px;font-size:0.85rem;" onclick="logout()">Вийти</button>
+    </div>
+
+    <div class="menu-cards">
+      <div class="game-card" onclick="selectGame('durak')">
+        <span class="badge">🃏 Карти</span>
+        <span class="icon">🃏</span>
+        <h2>Дурак</h2>
+        <p>Підкидний або перевідний. Новорічні карти з шапочками.</p>
+      </div>
+      <div class="game-card" onclick="selectGame('uno')">
+        <span class="badge">🎅 Свято</span>
+        <span class="icon">🎴</span>
+        <h2>Уно</h2>
+        <p>+2, +4, skip і кольори — проти розумного бота.</p>
+      </div>
+      <div class="game-card" onclick="selectGame('chess')">
+        <span class="badge">♟️ Скіни</span>
+        <span class="icon">♟️</span>
+        <h2>Шахи</h2>
+        <p>Дошка зі скінами, королі в новорічних шапках.</p>
+      </div>
+      <div class="game-card" onclick="showMultiplayerHub()">
+        <span class="badge">Online</span>
+        <span class="icon">🌐</span>
+        <h2>Мультиплеєр</h2>
+        <p>Кімната з кодом — грай у Дурака з другом.</p>
+      </div>
+      <div class="game-card" onclick="showLeaderboard()">
+        <span class="icon">🏆</span>
+        <h2>Рейтинг</h2>
+        <p>Глобальна та локальна таблиця лідерів.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIFFICULTY (бот) -->
+  <div id="difficulty-screen" class="screen">
+    <div class="diff-title" id="diff-game-title">Оберіть складність</div>
+    <div id="durak-type-select" style="display:none;">
+      <div class="type-buttons">
+        <button class="type-btn active" data-type="podkidnoy" onclick="setDurakType('podkidnoy')">Підкидний</button>
+        <button class="type-btn" data-type="perevodnoy" onclick="setDurakType('perevodnoy')">Перевідний</button>
+      </div>
+    </div>
+    <div class="diff-buttons">
+      <button class="diff-btn easy" onclick="startGame('easy')">
+        <span class="stars">★☆☆</span>
+        <div><strong>Легкий</strong><br><small style="opacity:.7">Прості ходи бота</small></div>
+      </button>
+      <button class="diff-btn medium" onclick="startGame('medium')">
+        <span class="stars">★★☆</span>
+        <div><strong>Середній</strong><br><small style="opacity:.7">Розумний бот</small></div>
+      </button>
+      <button class="diff-btn hard" onclick="startGame('hard')">
+        <span class="stars">★★★</span>
+        <div><strong>Важкий</strong><br><small style="opacity:.7">Сильний суперник</small></div>
+      </button>
+    </div>
+    <button class="back-btn" onclick="showScreen('menu')">← Назад</button>
+  </div>
+
+  <!-- MULTIPLAYER HUB -->
+  <div id="multiplayer-screen" class="screen">
+    <div class="diff-title">🌐 Мультиплеєр</div>
+    <p style="color:#a8dadc;text-align:center;max-width:380px;margin-bottom:12px;">
+      Обери гру, створи кімнату і надішли код другу.
+    </p>
+    <div class="type-buttons" style="margin-bottom:12px;">
+      <button class="type-btn active" data-mp="durak" onclick="setMpGame('durak')">🃏 Дурак</button>
+      <button class="type-btn" data-mp="uno" onclick="setMpGame('uno')">🎴 Уно</button>
+      <button class="type-btn" data-mp="chess" onclick="setMpGame('chess')">♟️ Шахи</button>
+    </div>
+    <div id="mp-durak-type" class="type-buttons" style="margin-bottom:16px;">
+      <button class="type-btn active" data-mptype="podkidnoy" onclick="setMpDurakType('podkidnoy')">Підкидний</button>
+      <button class="type-btn" data-mptype="perevodnoy" onclick="setMpDurakType('perevodnoy')">Перевідний</button>
+    </div>
+    <div class="diff-buttons">
+      <button class="diff-btn" style="border-color:var(--gold);" onclick="createRoom()">
+        <span style="font-size:1.4rem;">➕</span>
+        <div><strong>Створити кімнату</strong><br><small style="opacity:.7">Ти будеш хостом</small></div>
+      </button>
+      <button class="diff-btn" style="border-color:var(--green);" onclick="showJoinRoom()">
+        <span style="font-size:1.4rem;">🔑</span>
+        <div><strong>Приєднатися</strong><br><small style="opacity:.7">Введи код кімнати</small></div>
+      </button>
+    </div>
+    <button class="back-btn" onclick="showScreen('menu')">← Назад</button>
+  </div>
+
+  <!-- ROOM -->
+  <div id="room-screen" class="screen">
+    <div class="room-box">
+      <h2 style="color:var(--gold);margin-bottom:4px;" id="room-title">Кімната</h2>
+      <div class="room-status" id="room-status">Очікування гравця...</div>
+      <div class="room-code" id="room-code-display">------</div>
+      <p style="color:#a8dadc;font-size:0.85rem;margin-bottom:16px;" id="room-hint">
+        Надішли цей код другу
+      </p>
+      <div id="join-form" style="display:none;">
+        <div class="form-group">
+          <label>Код кімнати</label>
+          <input type="text" id="join-code-input" maxlength="6" placeholder="ABC123"
+                 style="text-align:center;letter-spacing:4px;font-size:1.3rem;text-transform:uppercase;">
+        </div>
+        <button class="btn full" onclick="joinRoom()">Приєднатися</button>
+      </div>
+      <div id="room-actions" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button class="btn secondary" onclick="copyRoomCode()">Копіювати код</button>
+        <button class="btn ghost" onclick="leaveRoom()">Вийти</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD -->
+  <div id="leaderboard-screen" class="screen">
+    <div class="diff-title">🏆 Рейтинг гравців</div>
+    <div class="lb-tabs">
+      <button class="lb-tab active" id="lb-tab-global" onclick="renderLeaderboard('global')">Усі гравці</button>
+      <button class="lb-tab" id="lb-tab-local" onclick="renderLeaderboard('local')">За рейтингом</button>
+    </div>
+    <div class="lb-table" id="lb-table"></div>
+    <button class="back-btn" onclick="showScreen('menu')">← Назад</button>
+  </div>
+
+  <!-- DURAK -->
+  <div id="durak-screen" class="screen">
+    <div class="game-header">
+      <h2>🃏 Дурак <span id="durak-mode-label"></span></h2>
+      <div class="status-bar" id="durak-status">Ваш хід</div>
+    </div>
+    <div class="game-area">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div class="trump-info">
+          <span>Козир:</span>
+          <div id="trump-display" class="card trump-card hat"></div>
+          <span id="deck-count" style="font-size:0.85rem;color:#a8dadc;">Колода: 24</span>
+        </div>
+        <div class="status-bar">Суперник: <span id="bot-cards-count">6</span> карт</div>
+      </div>
+      <div class="table-area" id="durak-table"></div>
+      <div style="text-align:center;color:#a8dadc;font-size:0.85rem;">Ваша рука</div>
+      <div class="hand" id="player-hand"></div>
+      <div class="controls">
+        <button class="btn" id="btn-attack" onclick="durakAction('attack')" disabled>Ходити</button>
+        <button class="btn secondary" id="btn-defend" onclick="durakAction('defend')" disabled>Відбити</button>
+        <button class="btn green" id="btn-take" onclick="durakAction('take')" disabled>Взяти</button>
+        <button class="btn secondary" id="btn-pass" onclick="durakAction('pass')" disabled>Бито</button>
+        <button class="btn secondary" onclick="confirmExit()">Вийти</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNO -->
+  <div id="uno-screen" class="screen">
+    <div class="game-header">
+      <h2>🎴 Уно</h2>
+      <div class="status-bar" id="uno-status">Ваш хід</div>
+    </div>
+    <div class="game-area">
+      <div style="display:flex;justify-content:center;gap:36px;align-items:center;flex-wrap:wrap;">
+        <div style="text-align:center;">
+          <div style="color:#a8dadc;margin-bottom:6px;">Бот: <span id="uno-bot-count">7</span></div>
+          <div class="card back hat" style="margin:0 auto;">🎄</div>
+        </div>
+        <div style="text-align:center;">
+          <div style="color:#a8dadc;margin-bottom:6px;">Відбій</div>
+          <div id="uno-discard" class="card uno-discard hat"></div>
+        </div>
+        <div style="text-align:center;">
+          <div style="color:#a8dadc;margin-bottom:6px;">Колода</div>
+          <div class="card back hat" style="cursor:pointer;" onclick="unoDraw()">🎄</div>
+        </div>
+      </div>
+      <div class="color-picker" id="color-picker">
+        <div class="color-btn red" onclick="unoChooseColor('red')"></div>
+        <div class="color-btn blue" onclick="unoChooseColor('blue')"></div>
+        <div class="color-btn green" onclick="unoChooseColor('green')"></div>
+        <div class="color-btn yellow" onclick="unoChooseColor('yellow')"></div>
+      </div>
+      <div style="text-align:center;color:#a8dadc;font-size:0.85rem;margin-top:6px;">Ваша рука</div>
+      <div class="hand" id="uno-hand"></div>
+      <div class="controls">
+        <button class="btn" id="uno-play-btn" onclick="unoPlaySelected()" disabled>Зіграти</button>
+        <button class="btn secondary" onclick="unoDraw()">Взяти карту</button>
+        <button class="btn secondary" onclick="confirmExit()">Вийти</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHESS -->
+  <div id="chess-screen" class="screen">
+    <div class="game-header">
+      <h2>♟️ Шахи</h2>
+      <div class="status-bar" id="chess-status">Ваш хід (білі)</div>
+    </div>
+    <div class="game-area">
+      <div class="skin-picker" id="skin-picker">
+        <button type="button" class="skin-btn active" data-skin="classic" title="Класика" onclick="setChessSkin('classic')">
+          <span style="background:#f0d9b5"></span><span style="background:#b58863"></span>
+          <span style="background:#b58863"></span><span style="background:#f0d9b5"></span>
+        </button>
+        <button type="button" class="skin-btn" data-skin="winter" title="Зима" onclick="setChessSkin('winter')">
+          <span style="background:#e8f4fc"></span><span style="background:#5b8fb9"></span>
+          <span style="background:#5b8fb9"></span><span style="background:#e8f4fc"></span>
+        </button>
+        <button type="button" class="skin-btn" data-skin="forest" title="Ліс" onclick="setChessSkin('forest')">
+          <span style="background:#d4e8c2"></span><span style="background:#4a7c59"></span>
+          <span style="background:#4a7c59"></span><span style="background:#d4e8c2"></span>
+        </button>
+        <button type="button" class="skin-btn" data-skin="night" title="Ніч" onclick="setChessSkin('night')">
+          <span style="background:#3d4f6f"></span><span style="background:#1a2332"></span>
+          <span style="background:#1a2332"></span><span style="background:#3d4f6f"></span>
+        </button>
+        <button type="button" class="skin-btn" data-skin="candy" title="Цукерка" onclick="setChessSkin('candy')">
+          <span style="background:#ffe4ec"></span><span style="background:#e63946"></span>
+          <span style="background:#e63946"></span><span style="background:#ffe4ec"></span>
+        </button>
+      </div>
+      <div id="chess-board" class="board-classic"></div>
+      <div class="controls" style="margin-top:18px;">
+        <button class="btn secondary" onclick="chessUndo()">Скасувати</button>
+        <button class="btn secondary" onclick="confirmExit()">Вийти</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <div class="modal" id="result-modal">
+    <div class="modal-content">
+      <h2 id="result-title">Перемога!</h2>
+      <p id="result-text"></p>
+      <div class="modal-buttons">
+        <button class="btn" onclick="playAgain()">Ще раз</button>
+        <button class="btn secondary" onclick="showScreen('menu')">В меню</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal" id="exit-modal">
+    <div class="modal-content">
+      <h2>Вийти з гри?</h2>
+      <p>Поточна партія буде втрачена.</p>
+      <div class="modal-buttons">
+        <button class="btn" onclick="forceExitGame()">Так, вийти</button>
+        <button class="btn secondary" onclick="closeModal('exit-modal')">Залишитися</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="chess-flash" id="chess-flash">
+    <div class="flash-text" id="chess-flash-text">ШАХ</div>
+  </div>
+
+<script>
+// ========== STORAGE (localStorage + sessionStorage + cookie) ==========
+const memoryStore = {};
+const STORE_PREFIX = 'nyigry_v2_';
+
+function cookieGet(key) {
+  try {
+    const m = document.cookie.match(new RegExp('(?:^|; )' + key.replace(/([.$?*|{}()[\]\\/+^])/g, '\\$1') + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : null;
+  } catch (e) { return null; }
+}
+function cookieSet(key, value) {
+  try {
+    document.cookie = key + '=' + encodeURIComponent(value) + ';path=/;max-age=31536000;SameSite=Lax';
+  } catch (e) {}
+}
+function safeGet(key, fallback) {
+  const k = STORE_PREFIX + key;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const v = localStorage.getItem(k);
+      if (v !== null && v !== undefined && v !== '') return v;
+    }
+  } catch (e) {}
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      const v = sessionStorage.getItem(k);
+      if (v !== null && v !== undefined && v !== '') return v;
+    }
+  } catch (e) {}
+  const c = cookieGet(k);
+  if (c !== null && c !== '') return c;
+  if (memoryStore[k] !== undefined) return memoryStore[k];
+  // legacy keys without prefix
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const v = localStorage.getItem(key);
+      if (v !== null && v !== undefined && v !== '') return v;
+    }
+  } catch (e) {}
+  return fallback;
+}
+function safeSet(key, value) {
+  const k = STORE_PREFIX + key;
+  const str = String(value);
+  memoryStore[k] = str;
+  let ok = false;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(k, str);
+      // verify write
+      if (localStorage.getItem(k) === str) ok = true;
+    }
+  } catch (e) {}
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(k, str);
+  } catch (e) {}
+  if (str.length < 3000) cookieSet(k, str);
+  return ok;
+}
+function safeGetJSON(key, fallback) {
+  try {
+    const raw = safeGet(key, null);
+    if (raw === null || raw === undefined || raw === '') return fallback;
+    return JSON.parse(raw);
+  } catch (e) { return fallback; }
+}
+function safeSetJSON(key, obj) {
+  return safeSet(key, JSON.stringify(obj));
+}
+
+// ========== AUTH & RATING ==========
+let currentUser = null;
+let authMode = 'login';
+
+function getUsers() {
+  return safeGetJSON('users', {});
+}
+function saveUsers(users) {
+  const ok = safeSetJSON('users', users);
+  // дубль у окремий ключ на випадок
+  safeSetJSON('users_backup', users);
+  return ok;
+}
+
+function switchAuthTab(mode) {
+  authMode = mode;
+  document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+  document.getElementById('tab-register').classList.toggle('active', mode === 'register');
+  document.getElementById('auth-submit').textContent = mode === 'login' ? 'Увійти' : 'Зареєструватись';
+  document.getElementById('auth-error').textContent = '';
+}
+
+function submitAuth() {
+  const nick = (document.getElementById('auth-nick').value || '').trim();
+  const pass = document.getElementById('auth-pass').value || '';
+  const err = document.getElementById('auth-error');
+  err.textContent = '';
+
+  if (nick.length < 2) { err.textContent = 'Нікнейм мінімум 2 символи'; return; }
+  if (pass.length < 3) { err.textContent = 'Пароль мінімум 3 символи'; return; }
+  if (!/^[a-zA-Zа-яА-ЯіІїЇєЄґҐ0-9_]+$/.test(nick)) {
+    err.textContent = 'Тільки літери, цифри та _'; return;
+  }
+
+  const users = getUsers();
+
+  if (authMode === 'register') {
+    if (users[nick.toLowerCase()]) {
+      err.textContent = 'Такий нік уже зайнятий';
+      return;
+    }
+    users[nick.toLowerCase()] = {
+      nick,
+      pass,
+      rating: 0,
+      wins: 0,
+      losses: 0,
+      created: Date.now()
+    };
+    const saved = saveUsers(users);
+    // перевірка читання одразу після запису
+    const check = getUsers();
+    if (!check[nick.toLowerCase()]) {
+      err.textContent = 'Браузер блокує збереження. Збережи файл локально і відкрий його з папки (не з завантажень/sandbox).';
+      return;
+    }
+    currentUser = { ...users[nick.toLowerCase()] };
+    afterLogin();
+  } else {
+    let u = users[nick.toLowerCase()];
+    // спроба з бекапу
+    if (!u) {
+      const backup = safeGetJSON('users_backup', {});
+      u = backup[nick.toLowerCase()];
+      if (u) {
+        users[nick.toLowerCase()] = u;
+        saveUsers(users);
+      }
+    }
+    if (!u || u.pass !== pass) {
+      err.textContent = 'Невірний нік або пароль';
+      return;
+    }
+    currentUser = { ...u };
+    afterLogin();
+  }
+}
+
+function afterLogin() {
+  safeSet('session', currentUser.nick.toLowerCase());
+  updateUserPanel();
+  showScreen('menu');
+}
+
+function tryAutoLogin() {
+  let session = safeGet('session', '') || safeGet('ny_session', '');
+  if (!session) return false;
+  let users = getUsers();
+  if (!users[session]) {
+    const backup = safeGetJSON('users_backup', {});
+    if (backup[session]) {
+      users = backup;
+      saveUsers(users);
+    }
+  }
+  if (users[session]) {
+    currentUser = { ...users[session] };
+    updateUserPanel();
+    showScreen('menu');
+    return true;
+  }
+  return false;
+}
+
+function logout() {
+  currentUser = null;
+  safeSet('session', '');
+  safeSet('ny_session', '');
+  document.getElementById('auth-nick').value = '';
+  document.getElementById('auth-pass').value = '';
+  showScreen('auth-screen');
+}
+
+function requireAuth() {
+  if (!currentUser) {
+    showScreen('auth-screen');
+    document.getElementById('auth-error').textContent = 'Спочатку увійдіть або зареєструйтесь';
+    return false;
+  }
+  return true;
+}
+
+function persistUser() {
+  if (!currentUser) return;
+  const users = getUsers();
+  const key = currentUser.nick.toLowerCase();
+  users[key] = {
+    ...users[key],
+    rating: currentUser.rating,
+    wins: currentUser.wins,
+    losses: currentUser.losses,
+    nick: currentUser.nick
+  };
+  saveUsers(users);
+}
+
+function updateUserPanel() {
+  if (!currentUser) return;
+  document.getElementById('user-name').textContent = currentUser.nick;
+  document.getElementById('user-rating').textContent = '⭐ ' + currentUser.rating;
+  document.getElementById('user-avatar').textContent = currentUser.nick.charAt(0).toUpperCase();
+}
+
+function changeRating(delta, won) {
+  if (!currentUser) return;
+  currentUser.rating = Math.max(0, currentUser.rating + delta);
+  if (won) currentUser.wins = (currentUser.wins || 0) + 1;
+  else currentUser.losses = (currentUser.losses || 0) + 1;
+  persistUser();
+  updateUserPanel();
+}
+
+// ========== LEADERBOARD ==========
+function showLeaderboard() {
+  if (!requireAuth()) return;
+  renderLeaderboard('global');
+  showScreen('leaderboard-screen');
+}
+
+function renderLeaderboard(mode) {
+  document.getElementById('lb-tab-global').classList.toggle('active', mode === 'global');
+  document.getElementById('lb-tab-local').classList.toggle('active', mode === 'local');
+
+  // Тільки реальні зареєстровані гравці (без фейкових імен)
+  const users = getUsers();
+  let list = Object.values(users).map(u => ({
+    nick: u.nick,
+    rating: u.rating || 0,
+    wins: u.wins || 0
+  }));
+
+  list.sort((a, b) => b.rating - a.rating);
+  const me = currentUser ? currentUser.nick.toLowerCase() : '';
+
+  const table = document.getElementById('lb-table');
+  if (list.length === 0) {
+    table.innerHTML = '<div class="lb-row"><div style="grid-column:1/-1;text-align:center;color:#a8dadc;">Поки немає гравців</div></div>';
+    return;
+  }
+
+  table.innerHTML = list.slice(0, 20).map((p, i) => {
+    const rank = i + 1;
+    let rankClass = '';
+    if (rank === 1) rankClass = 'gold';
+    else if (rank === 2) rankClass = 'silver';
+    else if (rank === 3) rankClass = 'bronze';
+    const isMe = p.nick.toLowerCase() === me;
+    return `<div class="lb-row${isMe ? ' me' : ''}">
+      <div class="lb-rank ${rankClass}">${rank}</div>
+      <div class="lb-name">${escapeHtml(p.nick)}${isMe ? ' (ви)' : ''}</div>
+      <div class="lb-rating">${p.rating}</div>
+    </div>`;
+  }).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ========== NAV ==========
+let currentGame = null;
+let currentDifficulty = 'medium';
+let durakType = 'podkidnoy';
+let isOnlineMatch = false;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  closeModal('result-modal');
+  closeModal('exit-modal');
+}
+
+function selectGame(game) {
+  if (!requireAuth()) return;
+  currentGame = game;
+  isOnlineMatch = false;
+  const titles = { durak: 'Дурак', uno: 'Уно', chess: 'Шахи' };
+  document.getElementById('diff-game-title').textContent = titles[game] + ' — проти бота';
+  document.getElementById('durak-type-select').style.display = game === 'durak' ? 'block' : 'none';
+  showScreen('difficulty-screen');
+}
+
+function setDurakType(type) {
+  durakType = type;
+  document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.type-btn[data-type="${type}"]`).classList.add('active');
+}
+
+function startGame(diff) {
+  if (!requireAuth()) return;
+  currentDifficulty = diff;
+  isOnlineMatch = false;
+  if (currentGame === 'durak') startDurak();
+  else if (currentGame === 'uno') startUno();
+  else if (currentGame === 'chess') startChess();
+}
+
+function confirmExit() { document.getElementById('exit-modal').classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function forceExitGame() {
+  closeModal('exit-modal');
+  if (isOnlineMatch) leaveRoom();
+  else showScreen('menu');
+}
+function playAgain() {
+  closeModal('result-modal');
+  if (isOnlineMatch) {
+    showScreen('menu');
+    return;
+  }
+  startGame(currentDifficulty);
+}
+
+function showResult(won, text) {
+  document.getElementById('result-title').textContent = won ? '🎉 Перемога!' : '😔 Поразка';
+  document.getElementById('result-text').textContent = text;
+  document.getElementById('result-modal').classList.add('show');
+  if (!isOnlineMatch) {
+    const gain = currentDifficulty === 'easy' ? 10 : currentDifficulty === 'medium' ? 20 : 35;
+    const loss = currentDifficulty === 'hard' ? -8 : -15;
+    changeRating(won ? gain : loss, won);
+  } else {
+    changeRating(won ? 30 : -20, won);
+  }
+}
+
+// ========== MULTIPLAYER (PeerJS) ==========
+let peer = null;
+let conn = null;
+let roomCode = null;
+let isHost = false;
+
+let mpGame = 'durak';
+let mpDurakType = 'podkidnoy';
+
+function setMpGame(game) {
+  mpGame = game;
+  document.querySelectorAll('[data-mp]').forEach(b => {
+    b.classList.toggle('active', b.dataset.mp === game);
+  });
+  const typeBox = document.getElementById('mp-durak-type');
+  if (typeBox) typeBox.style.display = game === 'durak' ? 'flex' : 'none';
+}
+
+function setMpDurakType(type) {
+  mpDurakType = type;
+  durakType = type;
+  document.querySelectorAll('[data-mptype]').forEach(b => {
+    b.classList.toggle('active', b.dataset.mptype === type);
+  });
+}
+
+function showMultiplayerHub() {
+  if (!requireAuth()) return;
+  setMpGame(mpGame);
+  showScreen('multiplayer-screen');
+}
+
+function startOnlineGame(asHost) {
+  currentGame = mpGame;
+  isOnlineMatch = true;
+  if (mpGame === 'durak') {
+    durakType = mpDurakType;
+    startOnlineDurak(asHost);
+  } else if (mpGame === 'uno') startOnlineUno(asHost);
+  else if (mpGame === 'chess') startOnlineChess(asHost);
+}
+
+function genCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+
+function createRoom() {
+  if (typeof Peer === 'undefined') {
+    alert('Не вдалося завантажити мережевий модуль. Перевір інтернет і спробуй знову.');
+    return;
+  }
+  roomCode = genCode();
+  isHost = true;
+  isOnlineMatch = true;
+  const gameNames = { durak: 'Дурак', uno: 'Уно', chess: 'Шахи' };
+  let gameLabel = gameNames[mpGame] || mpGame;
+  if (mpGame === 'durak') {
+    gameLabel += mpDurakType === 'perevodnoy' ? ' (Перевідний)' : ' (Підкидний)';
+  }
+
+  document.getElementById('room-title').textContent = 'Ваша кімната';
+  document.getElementById('room-code-display').textContent = roomCode;
+  document.getElementById('room-status').textContent = 'Підключення...';
+  document.getElementById('room-hint').textContent = 'Надішли цей код другу. Гра: ' + gameLabel;
+  document.getElementById('join-form').style.display = 'none';
+  document.getElementById('room-actions').style.display = 'flex';
+  showScreen('room-screen');
+
+  try {
+    peer = new Peer('ny-' + roomCode, { debug: 0 });
+  } catch (e) {
+    document.getElementById('room-status').textContent = 'Помилка створення. Спробуй інший код.';
+    return;
+  }
+
+  peer.on('open', () => {
+    document.getElementById('room-status').textContent = 'Очікування другого гравця...';
+  });
+  peer.on('connection', (c) => {
+    conn = c;
+    setupConnection();
+    document.getElementById('room-status').textContent = 'Гравець підключився! Старт...';
+    setTimeout(() => {
+      sendNet({ type: 'start', game: mpGame, durakType: mpDurakType });
+      startOnlineGame(true);
+    }, 800);
+  });
+  peer.on('error', (err) => {
+    document.getElementById('room-status').textContent = 'Помилка: ' + (err.type || 'мережа');
+  });
+}
+
+function showJoinRoom() {
+  isHost = false;
+  isOnlineMatch = true;
+  document.getElementById('room-title').textContent = 'Приєднатися';
+  document.getElementById('room-code-display').textContent = '';
+  document.getElementById('room-status').textContent = 'Введіть код кімнати';
+  document.getElementById('room-hint').textContent = '';
+  document.getElementById('join-form').style.display = 'block';
+  document.getElementById('room-actions').style.display = 'none';
+  document.getElementById('join-code-input').value = '';
+  showScreen('room-screen');
+}
+
+function joinRoom() {
+  if (typeof Peer === 'undefined') {
+    alert('Не вдалося завантажити мережевий модуль. Потрібен інтернет.');
+    return;
+  }
+  const code = (document.getElementById('join-code-input').value || '').trim().toUpperCase();
+  if (code.length < 4) {
+    document.getElementById('room-status').textContent = 'Введіть коректний код';
+    return;
+  }
+  roomCode = code;
+  document.getElementById('room-status').textContent = 'Підключення...';
+  document.getElementById('join-form').style.display = 'none';
+
+  peer = new Peer({ debug: 0 });
+  peer.on('open', () => {
+    conn = peer.connect('ny-' + roomCode, { reliable: true });
+    setupConnection();
+    conn.on('open', () => {
+      document.getElementById('room-status').textContent = 'Підключено! Очікуйте старт...';
+      sendNet({ type: 'hello', nick: currentUser.nick });
+    });
+  });
+  peer.on('error', (err) => {
+    document.getElementById('room-status').textContent = 'Не вдалося знайти кімнату';
+    document.getElementById('join-form').style.display = 'block';
+  });
+}
+
+function setupConnection() {
+  if (!conn) return;
+  conn.on('data', (data) => {
+    handleNetMessage(data);
+  });
+  conn.on('close', () => {
+    if (isOnlineMatch) {
+      alert('Суперник відключився');
+      leaveRoom();
+    }
+  });
+}
+
+function sendNet(obj) {
+  if (conn && conn.open) conn.send(obj);
+}
+
+function handleNetMessage(data) {
+  if (!data || !data.type) return;
+  if (data.type === 'hello' && isHost) {
+    // guest connected already handled
+  }
+  if (data.type === 'start') {
+    if (data.game) mpGame = data.game;
+    if (data.durakType) {
+      mpDurakType = data.durakType;
+      durakType = data.durakType;
+    }
+    startOnlineGame(false);
+  }
+  if (data.type === 'state') {
+    applyOnlineState(data.state);
+  }
+  if (data.type === 'action') {
+    applyOnlineAction(data);
+  }
+  if (data.type === 'chess_move') {
+    applyOnlineChessMove(data);
+  }
+  if (data.type === 'uno_sync') {
+    applyUnoSync(data);
+  }
+  if (data.type === 'result') {
+    showResult(data.youWon, data.text);
+  }
+}
+
+function copyRoomCode() {
+  const code = document.getElementById('room-code-display').textContent;
+  if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+  document.getElementById('room-status').textContent = 'Код скопійовано!';
+}
+
+function leaveRoom() {
+  isOnlineMatch = false;
+  try { if (conn) conn.close(); } catch(e) {}
+  try { if (peer) peer.destroy(); } catch(e) {}
+  conn = null;
+  peer = null;
+  roomCode = null;
+  showScreen('menu');
+}
+
+function startOnlineUno(asHost) {
+  currentGame = 'uno';
+  isOnlineMatch = true;
+  // Спрощений онлайн: обидва грають у звичайне Уно; хост — гравець, гість бачить статус
+  // Повна синхронізація колоди — через повідомлення uno_sync від хоста
+  if (asHost) {
+    startUno();
+    setUnoStatus('Онлайн · ви ходите першим');
+    setTimeout(() => {
+      sendNet({
+        type: 'uno_sync',
+        discard: uno.discard[uno.discard.length - 1],
+        currentColor: uno.currentColor,
+        botCount: uno.bot.length,
+        playerCount: uno.player.length,
+        yourTurn: false
+      });
+    }, 200);
+  } else {
+    startUno();
+    setUnoStatus('Онлайн · очікуйте хід суперника');
+  }
+}
+
+function applyUnoSync(data) {
+  if (!uno) return;
+  if (data.discard) {
+    uno.discard.push(data.discard);
+    if (data.currentColor) uno.currentColor = data.currentColor;
+  }
+  renderUno();
+  if (data.yourTurn) setUnoStatus('Ваш хід (онлайн)');
+  else setUnoStatus('Хід суперника...');
+}
+
+function startOnlineChess(asHost) {
+  currentGame = 'chess';
+  isOnlineMatch = true;
+  startChess();
+  chess.online = true;
+  chess.myColor = asHost ? 'w' : 'b';
+  if (asHost) setChessStatus('Онлайн · ви граєте білими');
+  else setChessStatus('Онлайн · ви граєте чорними. Очікуйте хід...');
+}
+
+function applyOnlineChessMove(data) {
+  if (!chess || chess.gameOver) return;
+  // data: { fr, fc, tr, tc }
+  if (typeof data.fr !== 'number') return;
+  // apply without switching bot
+  const wasOnline = isOnlineMatch;
+  makeMove(data.fr, data.fc, data.tr, data.tc);
+  chess.selected = null;
+  chess.possible = [];
+  renderChess();
+  if (!chess.gameOver) {
+    if (chess.myColor === chess.turn) setChessStatus('Ваш хід');
+    else setChessStatus('Хід суперника...');
+  }
+}
+
+// Online Durak: host runs logic, sends state to guest
+function startOnlineDurak(asHost) {
+  currentGame = 'durak';
+  isOnlineMatch = true;
+  if (asHost) {
+    startDurak(true);
+    // send initial state after short delay
+    setTimeout(() => broadcastDurakState(), 300);
+  } else {
+    // guest waits for state
+    document.getElementById('durak-mode-label').textContent = '(Онлайн)';
+    showScreen('durak-screen');
+    setDurakStatus('Очікування ходу суперника...');
+  }
+}
+
+function broadcastDurakState() {
+  if (!isOnlineMatch || !isHost) return;
+  sendNet({
+    type: 'state',
+    state: {
+      deckLen: durak.deck.length,
+      trump: durak.trump,
+      trumpCard: durak.trumpCard,
+      // swap perspectives: host's bot = guest's hand view counts
+      myHand: durak.bot, // guest sees host's "bot" as opponent count... wait
+      // Better: host is player A, guest is player B
+      // Host keeps durak.player = host hand, durak.bot = guest hand
+      hostHand: durak.player,
+      guestHand: durak.bot,
+      table: durak.table,
+      phase: durak.phase,
+      attacker: durak.attacker,
+      type: durak.type
+    }
+  });
+}
+
+function applyOnlineState(state) {
+  // Guest receives state: their hand is guestHand
+  if (isHost) return;
+  if (!durak) durak = {};
+  durak.deck = new Array(state.deckLen || 0);
+  durak.trump = state.trump;
+  durak.trumpCard = state.trumpCard;
+  durak.player = state.guestHand || [];
+  durak.bot = state.hostHand || [];
+  durak.table = state.table || [];
+  durak.phase = state.phase;
+  // invert attacker for guest perspective
+  durak.attacker = state.attacker === 'player' ? 'bot' : 'player';
+  if (state.attacker === 'bot') durak.attacker = 'player'; // host's bot attack = guest should defend as player
+  // Fix mapping:
+  // host attacker 'player' means host attacks → guest defends → guest sees attacker as 'bot'
+  // host attacker 'bot' means guest attacks → guest sees attacker as 'player'
+  durak.attacker = state.attacker === 'player' ? 'bot' : 'player';
+  durak.type = state.type || 'podkidnoy';
+  durak.selected = null;
+  durak.online = true;
+
+  document.getElementById('durak-mode-label').textContent = '(Онлайн)';
+  renderTrump();
+  renderDurak();
+  showScreen('durak-screen');
+  updateDurakButtonsOnline();
+  if (durak.attacker === 'player') setDurakStatus('Ваш хід');
+  else setDurakStatus('Хід суперника...');
+}
+
+function updateDurakButtonsOnline() {
+  // same as updateDurakButtons but no bot timers
+  updateDurakButtons();
+}
+
+function applyOnlineAction(data) {
+  // Host receives guest actions and applies them
+  if (!isHost || !isOnlineMatch) return;
+  if (data.action === 'attack' && data.card) {
+    // guest attacks - card from guest hand (durak.bot on host)
+    const idx = durak.bot.findIndex(c => c.rank === data.card.rank && c.suit === data.card.suit);
+    if (idx >= 0) {
+      const card = durak.bot.splice(idx, 1)[0];
+      durak.table.push({ attack: card, defend: null });
+      durak.phase = 'defend';
+      durak.attacker = 'bot';
+      renderDurak();
+      setDurakStatus('Відбийте карту суперника');
+      updateDurakButtons();
+      broadcastDurakState();
+    }
+  } else if (data.action === 'defend' && data.card) {
+    const idx = durak.bot.findIndex(c => c.rank === data.card.rank && c.suit === data.card.suit);
+    if (idx >= 0) {
+      const card = durak.bot.splice(idx, 1)[0];
+      const pair = durak.table.find(p => !p.defend);
+      if (pair) pair.defend = card;
+      renderDurak();
+      if (durak.table.every(p => p.defend)) {
+        durak.phase = 'throw';
+        setDurakStatus('Можете підкинути або «Бито»');
+      }
+      updateDurakButtons();
+      broadcastDurakState();
+    }
+  } else if (data.action === 'take') {
+    durak.table.forEach(p => {
+      durak.bot.push(p.attack);
+      if (p.defend) durak.bot.push(p.defend);
+    });
+    durak.table = [];
+    refillHands();
+    durak.attacker = 'player';
+    durak.phase = 'attack';
+    renderDurak();
+    setDurakStatus('Суперник взяв. Ваш хід');
+    updateDurakButtons();
+    broadcastDurakState();
+  } else if (data.action === 'pass') {
+    durak.table = [];
+    refillHands();
+    if (checkDurakEnd()) return;
+    durak.attacker = 'player';
+    durak.phase = 'attack';
+    setDurakStatus('Бито! Ваш хід');
+    updateDurakButtons();
+    renderDurak();
+    broadcastDurakState();
+  }
+}
+
+// ========== SNOW ==========
+function createSnowflakes() {
+  const container = document.getElementById('snow-container');
+  const symbols = ['❄', '❅', '❆', '✦'];
+  for (let i = 0; i < 35; i++) {
+    const flake = document.createElement('div');
+    flake.className = 'snowflake';
+    flake.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+    flake.style.left = Math.random() * 100 + 'vw';
+    flake.style.fontSize = (0.6 + Math.random() * 1.1) + 'rem';
+    flake.style.animationDuration = (8 + Math.random() * 12) + 's';
+    flake.style.animationDelay = (Math.random() * 8) + 's';
+    flake.style.opacity = 0.35 + Math.random() * 0.5;
+    container.appendChild(flake);
+  }
+}
+
+// ========== DURAK ==========
+let durak = {};
+const SUITS = ['♥', '♦', '♣', '♠'];
+const SUIT_COLORS = { '♥': 'red', '♦': 'red', '♣': 'black', '♠': 'black' };
+// Українські номінали: В=валет, Д=дама, К=король, Т=туз
+const RANKS = ['6', '7', '8', '9', '10', 'В', 'Д', 'К', 'Т'];
+const RANK_VALUES = { '6':6, '7':7, '8':8, '9':9, '10':10, 'В':11, 'Д':12, 'К':13, 'Т':14 };
+
+function createDeck() {
+  const deck = [];
+  for (const s of SUITS) for (const r of RANKS)
+    deck.push({ rank: r, suit: s, value: RANK_VALUES[r], color: SUIT_COLORS[s] });
+  return shuffle(deck);
+}
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function startDurak(onlineHost) {
+  const deck = createDeck();
+  const trumpCard = deck[deck.length - 1];
+  durak = {
+    deck,
+    trump: trumpCard.suit,
+    trumpCard,
+    player: deck.splice(0, 6),
+    bot: deck.splice(0, 6),
+    table: [],
+    phase: 'attack',
+    attacker: 'player',
+    selected: null,
+    type: durakType,
+    online: !!onlineHost
+  };
+  document.getElementById('durak-mode-label').textContent =
+    onlineHost ? '(Онлайн · хост)' : (durakType === 'podkidnoy' ? '(Підкидний)' : '(Перевідний)');
+  renderTrump();
+  renderDurak();
+  showScreen('durak-screen');
+  setDurakStatus('Ваш хід — атакуйте');
+  updateDurakButtons();
+}
+
+function renderTrump() {
+  const el = document.getElementById('trump-display');
+  const c = durak.trumpCard;
+  el.className = 'card trump-card hat ' + c.color;
+  el.innerHTML = `<span class="rank">${c.rank}</span><span class="suit">${c.suit}</span>`;
+  document.getElementById('deck-count').textContent = 'Колода: ' + (durak.deck ? durak.deck.length : 0);
+}
+
+function renderDurak() {
+  const tableEl = document.getElementById('durak-table');
+  tableEl.innerHTML = '';
+  (durak.table || []).forEach(pair => {
+    const div = document.createElement('div');
+    div.className = 'pair';
+    div.innerHTML = cardHTML(pair.attack) +
+      (pair.defend ? cardHTML(pair.defend) : '<div class="card" style="opacity:0.3;border-style:dashed;">?</div>');
+    tableEl.appendChild(div);
+  });
+  const handEl = document.getElementById('player-hand');
+  handEl.innerHTML = '';
+  (durak.player || []).forEach((c, i) => {
+    const div = document.createElement('div');
+    div.className = 'card hat ' + c.color + (durak.selected === i ? ' selected' : '');
+    div.innerHTML = `<span class="rank">${c.rank}</span><span class="suit">${c.suit}</span>`;
+    div.onclick = () => selectPlayerCard(i);
+    handEl.appendChild(div);
+  });
+  document.getElementById('bot-cards-count').textContent = (durak.bot || []).length;
+  document.getElementById('deck-count').textContent = 'Колода: ' + (Array.isArray(durak.deck) ? durak.deck.length : (durak.deck || 0));
+}
+
+function cardHTML(c) {
+  return `<div class="card hat ${c.color}"><span class="rank">${c.rank}</span><span class="suit">${c.suit}</span></div>`;
+}
+
+function selectPlayerCard(i) {
+  durak.selected = durak.selected === i ? null : i;
+  renderDurak();
+  updateDurakButtons();
+}
+
+function canBeat(attack, defend, trump) {
+  if (defend.suit === attack.suit && defend.value > attack.value) return true;
+  if (defend.suit === trump && attack.suit !== trump) return true;
+  return false;
+}
+
+function updateDurakButtons() {
+  const btnA = document.getElementById('btn-attack');
+  const btnD = document.getElementById('btn-defend');
+  const btnT = document.getElementById('btn-take');
+  const btnP = document.getElementById('btn-pass');
+  btnA.disabled = true; btnD.disabled = true; btnT.disabled = true; btnP.disabled = true;
+
+  if (durak.attacker === 'player') {
+    if (durak.phase === 'attack' || durak.phase === 'throw') {
+      if (durak.selected !== null) {
+        const card = durak.player[durak.selected];
+        if (durak.table.length === 0) btnA.disabled = false;
+        else {
+          const ranks = new Set();
+          durak.table.forEach(p => { ranks.add(p.attack.rank); if (p.defend) ranks.add(p.defend.rank); });
+          if (ranks.has(card.rank) && durak.table.length < 6 &&
+              durak.bot.length > durak.table.filter(p => !p.defend).length) btnA.disabled = false;
+        }
+      }
+      if (durak.table.length > 0 && durak.table.every(p => p.defend)) btnP.disabled = false;
+    }
+  } else {
+    if (durak.phase === 'defend') {
+      btnT.disabled = false;
+      if (durak.selected !== null) {
+        const undefended = durak.table.find(p => !p.defend);
+        if (undefended && canBeat(undefended.attack, durak.player[durak.selected], durak.trump))
+          btnD.disabled = false;
+      }
+    }
+  }
+}
+
+function setDurakStatus(t) { document.getElementById('durak-status').textContent = t; }
+
+function durakAction(action) {
+  // Online guest: send action to host
+  if (isOnlineMatch && !isHost) {
+    if (action === 'attack' && durak.selected !== null) {
+      const card = durak.player[durak.selected];
+      sendNet({ type: 'action', action: 'attack', card });
+      durak.player.splice(durak.selected, 1);
+      durak.selected = null;
+      setDurakStatus('Хід суперника...');
+      renderDurak();
+      updateDurakButtons();
+    } else if (action === 'defend' && durak.selected !== null) {
+      const card = durak.player[durak.selected];
+      sendNet({ type: 'action', action: 'defend', card });
+      durak.player.splice(durak.selected, 1);
+      durak.selected = null;
+      setDurakStatus('Хід суперника...');
+      renderDurak();
+      updateDurakButtons();
+    } else if (action === 'take') {
+      sendNet({ type: 'action', action: 'take' });
+      setDurakStatus('Хід суперника...');
+    } else if (action === 'pass') {
+      sendNet({ type: 'action', action: 'pass' });
+      setDurakStatus('Хід суперника...');
+    }
+    return;
+  }
+
+  if (action === 'attack' && durak.selected !== null) {
+    const card = durak.player.splice(durak.selected, 1)[0];
+    durak.table.push({ attack: card, defend: null });
+    durak.selected = null;
+    durak.phase = 'defend';
+    durak.attacker = 'player';
+    renderDurak();
+    updateDurakButtons();
+    if (isOnlineMatch && isHost) {
+      setDurakStatus('Суперник захищається...');
+      broadcastDurakState();
+    } else {
+      setDurakStatus('Бот захищається...');
+      setTimeout(botDefend, 700 + Math.random() * 500);
+    }
+  } else if (action === 'defend' && durak.selected !== null) {
+    const card = durak.player.splice(durak.selected, 1)[0];
+    const pair = durak.table.find(p => !p.defend);
+    if (pair) pair.defend = card;
+    durak.selected = null;
+    renderDurak();
+    if (durak.table.every(p => p.defend)) {
+      durak.phase = 'throw';
+      if (isOnlineMatch && isHost) {
+        setDurakStatus('Суперник може підкинути...');
+        broadcastDurakState();
+      } else {
+        setDurakStatus('Бот може підкинути...');
+        setTimeout(botThrowOrPass, 600);
+      }
+    } else {
+      setDurakStatus('Відбийте наступну');
+      updateDurakButtons();
+      if (isOnlineMatch && isHost) broadcastDurakState();
+    }
+  } else if (action === 'take') {
+    durak.table.forEach(p => {
+      durak.player.push(p.attack);
+      if (p.defend) durak.player.push(p.defend);
+    });
+    durak.table = [];
+    refillHands();
+    durak.attacker = 'bot';
+    durak.phase = 'attack';
+    durak.selected = null;
+    renderDurak();
+    updateDurakButtons();
+    if (isOnlineMatch && isHost) {
+      setDurakStatus('Суперник ходить...');
+      broadcastDurakState();
+    } else {
+      setDurakStatus('Бот ходить...');
+      setTimeout(botAttack, 700);
+    }
+  } else if (action === 'pass') {
+    durak.table = [];
+    refillHands();
+    if (checkDurakEnd()) return;
+    durak.attacker = 'bot';
+    durak.phase = 'attack';
+    if (isOnlineMatch && isHost) {
+      setDurakStatus('Суперник ходить...');
+      broadcastDurakState();
+    } else {
+      setDurakStatus('Бот ходить...');
+      updateDurakButtons();
+      setTimeout(botAttack, 700);
+    }
+  }
+}
+
+function refillHands() {
+  while (durak.player.length < 6 && durak.deck.length > 0) durak.player.push(durak.deck.shift());
+  while (durak.bot.length < 6 && durak.deck.length > 0) durak.bot.push(durak.deck.shift());
+}
+
+function botDefend() {
+  const undefended = durak.table.find(p => !p.defend);
+  if (!undefended) return;
+  const candidates = [];
+  durak.bot.forEach((c, i) => {
+    if (canBeat(undefended.attack, c, durak.trump))
+      candidates.push({ c, i, score: c.value + (c.suit === durak.trump ? 20 : 0) });
+  });
+  if (candidates.length > 0) {
+    candidates.sort((a, b) => a.score - b.score);
+    const takeBest = currentDifficulty === 'hard' ? true :
+      currentDifficulty === 'medium' ? Math.random() < 0.7 : Math.random() < 0.4;
+    const choice = takeBest ? candidates[0] : candidates[Math.floor(Math.random() * candidates.length)];
+    durak.bot.splice(choice.i, 1);
+    undefended.defend = choice.c;
+    renderDurak();
+    if (durak.table.every(p => p.defend)) {
+      durak.phase = 'throw';
+      setDurakStatus('Підкиньте або «Бито»');
+      updateDurakButtons();
+    } else setTimeout(botDefend, 450);
+  } else {
+    durak.table.forEach(p => {
+      durak.bot.push(p.attack);
+      if (p.defend) durak.bot.push(p.defend);
+    });
+    durak.table = [];
+    refillHands();
+    durak.attacker = 'player';
+    durak.phase = 'attack';
+    setDurakStatus('Бот взяв. Ваш хід');
+    updateDurakButtons();
+    renderDurak();
+    checkDurakEnd();
+  }
+}
+
+function botThrowOrPass() {
+  const ranks = new Set();
+  durak.table.forEach(p => { ranks.add(p.attack.rank); if (p.defend) ranks.add(p.defend.rank); });
+  const canThrow = durak.bot.filter(c => ranks.has(c.rank));
+  const maxPairs = Math.min(6, durak.player.length);
+  if (canThrow.length && durak.table.length < maxPairs && Math.random() < (currentDifficulty === 'hard' ? 0.75 : 0.45)) {
+    canThrow.sort((a, b) => a.value - b.value);
+    const card = canThrow[0];
+    const idx = durak.bot.findIndex(c => c.rank === card.rank && c.suit === card.suit);
+    durak.bot.splice(idx, 1);
+    durak.table.push({ attack: card, defend: null });
+    durak.phase = 'defend';
+    renderDurak();
+    setDurakStatus('Відбийте карту');
+    updateDurakButtons();
+  } else {
+    durak.table = [];
+    refillHands();
+    if (checkDurakEnd()) return;
+    durak.attacker = 'player';
+    durak.phase = 'attack';
+    setDurakStatus('Бито! Ваш хід');
+    updateDurakButtons();
+    renderDurak();
+  }
+}
+
+function botAttack() {
+  if (!durak.bot.length) { checkDurakEnd(); return; }
+  let idx, card;
+  const sorted = [...durak.bot].sort((a, b) => {
+    const ta = a.suit === durak.trump ? 1 : 0, tb = b.suit === durak.trump ? 1 : 0;
+    if (ta !== tb) return ta - tb;
+    return a.value - b.value;
+  });
+  if (currentDifficulty === 'easy') {
+    idx = Math.floor(Math.random() * durak.bot.length);
+    card = durak.bot[idx];
+  } else {
+    card = sorted[0];
+    idx = durak.bot.findIndex(c => c.rank === card.rank && c.suit === card.suit);
+  }
+  durak.bot.splice(idx, 1);
+  durak.table = [{ attack: card, defend: null }];
+  durak.phase = 'defend';
+  durak.attacker = 'bot';
+  renderDurak();
+  setDurakStatus('Відбийте або візьміть');
+  updateDurakButtons();
+}
+
+function checkDurakEnd() {
+  if (durak.deck.length === 0) {
+    if (durak.player.length === 0 && durak.bot.length === 0) {
+      showResult(true, 'Нічия!');
+      if (isOnlineMatch && isHost) sendNet({ type: 'result', youWon: true, text: 'Нічия!' });
+      return true;
+    }
+    if (durak.player.length === 0) {
+      showResult(true, 'Ви виграли! 🎅');
+      if (isOnlineMatch && isHost) sendNet({ type: 'result', youWon: false, text: 'Ви програли' });
+      return true;
+    }
+    if (durak.bot.length === 0) {
+      showResult(false, 'Суперник виграв');
+      if (isOnlineMatch && isHost) sendNet({ type: 'result', youWon: true, text: 'Ви виграли! 🎅' });
+      return true;
+    }
+  }
+  return false;
+}
+
+// ========== UNO ==========
+let uno = {};
+const UNO_COLORS = ['red', 'blue', 'green', 'yellow'];
+const UNO_COLOR_NAMES = { red: 'червоний', blue: 'синій', green: 'зелений', yellow: 'жовтий' };
+
+function createUnoDeck() {
+  const deck = [];
+  for (const color of UNO_COLORS) {
+    deck.push({ color, value: '0', type: 'number' });
+    for (let i = 1; i <= 9; i++) {
+      deck.push({ color, value: String(i), type: 'number' });
+      deck.push({ color, value: String(i), type: 'number' });
+    }
+    for (const v of ['skip', 'reverse', '+2']) {
+      deck.push({ color, value: v, type: 'action' });
+      deck.push({ color, value: v, type: 'action' });
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    deck.push({ color: 'wild', value: 'wild', type: 'wild' });
+    deck.push({ color: 'wild', value: '+4', type: 'wild' });
+  }
+  return shuffle(deck);
+}
+
+function startUno() {
+  const deck = createUnoDeck();
+  let top;
+  do { top = deck.pop(); } while (top.type === 'wild');
+  uno = { deck, discard: [top], player: deck.splice(0, 7), bot: deck.splice(0, 7),
+    currentColor: top.color, selected: null, waitingColor: false };
+  renderUno();
+  showScreen('uno-screen');
+  setUnoStatus('Ваш хід');
+}
+
+function unoCardLabel(c) {
+  if (c.value === 'skip') return '🚫';
+  if (c.value === 'reverse') return '🔄';
+  if (c.value === '+2') return '+2';
+  if (c.value === 'wild') return '🌈';
+  if (c.value === '+4') return '+4';
+  return c.value;
+}
+
+function renderUno() {
+  const top = uno.discard[uno.discard.length - 1];
+  const discardEl = document.getElementById('uno-discard');
+  const bg = top.color === 'wild' ? uno.currentColor : top.color;
+  const bgMap = { red: '#e63946', blue: '#457b9d', green: '#2a9d8f', yellow: '#f4d35e' };
+  discardEl.style.background = bgMap[bg] || '#333';
+  discardEl.style.color = bg === 'yellow' ? '#111' : '#fff';
+  discardEl.innerHTML = `<span class="rank">${unoCardLabel(top)}</span>`;
+  document.getElementById('uno-bot-count').textContent = uno.bot.length;
+  const handEl = document.getElementById('uno-hand');
+  handEl.innerHTML = '';
+  uno.player.forEach((c, i) => {
+    const div = document.createElement('div');
+    const bgc = c.color === 'wild' ? '#222' : bgMap[c.color];
+    div.className = 'card hat' + (uno.selected === i ? ' selected' : '');
+    div.style.background = bgc;
+    div.style.color = c.color === 'yellow' ? '#111' : '#fff';
+    div.style.borderColor = '#fff';
+    div.innerHTML = `<span class="rank">${unoCardLabel(c)}</span>`;
+    div.onclick = () => {
+      uno.selected = uno.selected === i ? null : i;
+      renderUno();
+      document.getElementById('uno-play-btn').disabled = !(uno.selected !== null && canPlayUno(uno.player[uno.selected]));
+    };
+    handEl.appendChild(div);
+  });
+}
+
+function canPlayUno(card) {
+  if (!card) return false;
+  const top = uno.discard[uno.discard.length - 1];
+  if (card.type === 'wild') return true;
+  if (card.color === uno.currentColor) return true;
+  if (card.value === top.value) return true;
+  return false;
+}
+function setUnoStatus(t) { document.getElementById('uno-status').textContent = t; }
+
+function unoPlaySelected() {
+  if (uno.selected === null) return;
+  const card = uno.player[uno.selected];
+  if (!canPlayUno(card)) return;
+  uno.player.splice(uno.selected, 1);
+  uno.selected = null;
+  uno.discard.push(card);
+  if (card.type === 'wild') {
+    uno.waitingColor = true;
+    document.getElementById('color-picker').classList.add('show');
+    setUnoStatus('Оберіть колір');
+    renderUno();
+    return;
+  }
+  uno.currentColor = card.color;
+  applyUnoEffect(card, 'player');
+}
+
+function unoChooseColor(color) {
+  uno.currentColor = color;
+  uno.waitingColor = false;
+  document.getElementById('color-picker').classList.remove('show');
+  applyUnoEffect(uno.discard[uno.discard.length - 1], 'player');
+}
+
+function applyUnoEffect(card, who) {
+  let skip = card.value === 'skip' || card.value === 'reverse';
+  if (card.value === '+2') drawCards(who === 'player' ? 'bot' : 'player', 2);
+  if (card.value === '+4') drawCards(who === 'player' ? 'bot' : 'player', 4);
+  renderUno();
+  if (checkUnoWin()) return;
+  if (skip) {
+    if (who === 'player') { setUnoStatus('Бот пропускає. Ваш хід'); }
+    else { setUnoStatus('Ви пропускаєте...'); setTimeout(botUnoTurn, 800); }
+  } else {
+    if (who === 'player') { setUnoStatus('Хід бота...'); setTimeout(botUnoTurn, 600); }
+    else setUnoStatus('Ваш хід');
+  }
+}
+
+function drawCards(who, n) {
+  for (let i = 0; i < n; i++) {
+    if (!uno.deck.length) reshuffleUno();
+    if (!uno.deck.length) break;
+    const c = uno.deck.pop();
+    if (who === 'player') uno.player.push(c); else uno.bot.push(c);
+  }
+}
+function reshuffleUno() {
+  const top = uno.discard.pop();
+  uno.deck = shuffle(uno.discard);
+  uno.discard = [top];
+}
+function unoDraw() {
+  if (uno.waitingColor) return;
+  if (!uno.deck.length) reshuffleUno();
+  if (uno.deck.length) uno.player.push(uno.deck.pop());
+  renderUno();
+  setUnoStatus('Хід бота...');
+  setTimeout(botUnoTurn, 500);
+}
+
+function botUnoTurn() {
+  const playable = [];
+  uno.bot.forEach((c, i) => { if (canPlayUno(c)) playable.push({ c, i }); });
+  if (!playable.length) {
+    if (!uno.deck.length) reshuffleUno();
+    if (uno.deck.length) uno.bot.push(uno.deck.pop());
+    renderUno();
+    setUnoStatus('Бот взяв. Ваш хід');
+    return;
+  }
+  let choice;
+  if (currentDifficulty === 'easy') choice = playable[Math.floor(Math.random() * playable.length)];
+  else {
+    playable.sort((a, b) => {
+      const sc = x => (x.c.type === 'wild' ? 5 : 0) + (x.c.value === '+4' || x.c.value === '+2' ? 4 : 0) +
+        (x.c.value === 'skip' ? 3 : 0) + (x.c.color === uno.currentColor ? 2 : 0);
+      return sc(b) - sc(a);
+    });
+    choice = currentDifficulty === 'hard' ? playable[0] :
+      (Math.random() < 0.65 ? playable[0] : playable[Math.floor(Math.random() * playable.length)]);
+  }
+  const card = choice.c;
+  uno.bot.splice(choice.i, 1);
+  uno.discard.push(card);
+  if (card.type === 'wild') {
+    const counts = { red:0, blue:0, green:0, yellow:0 };
+    uno.bot.forEach(c => { if (c.color !== 'wild') counts[c.color]++; });
+    let best = 'red', bestN = -1;
+    UNO_COLORS.forEach(col => { if (counts[col] > bestN) { bestN = counts[col]; best = col; } });
+    if (currentDifficulty === 'easy') best = UNO_COLORS[Math.floor(Math.random() * 4)];
+    uno.currentColor = best;
+  } else uno.currentColor = card.color;
+  renderUno();
+  applyUnoEffect(card, 'bot');
+}
+
+function checkUnoWin() {
+  if (uno.player.length === 0) { showResult(true, 'Ви виграли в Уно! 🎄'); return true; }
+  if (uno.bot.length === 0) { showResult(false, 'Бот виграв у Уно'); return true; }
+  return false;
+}
+
+// ========== CHESS ==========
+let chess = {};
+const PIECES = {
+  wK:'♔',wQ:'♕',wR:'♖',wB:'♗',wN:'♘',wP:'♙',
+  bK:'♚',bQ:'♛',bR:'♜',bB:'♝',bN:'♞',bP:'♟'
+};
+
+let chessSkin = safeGet('ny_chess_skin', 'classic') || 'classic';
+
+function setChessSkin(skin) {
+  chessSkin = skin;
+  safeSet('ny_chess_skin', skin);
+  const boardEl = document.getElementById('chess-board');
+  boardEl.className = 'board-' + skin;
+  document.querySelectorAll('.skin-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.skin === skin);
+  });
+}
+
+function startChess() {
+  chess = {
+    board: [
+      ['bR','bN','bB','bQ','bK','bB','bN','bR'],
+      ['bP','bP','bP','bP','bP','bP','bP','bP'],
+      [null,null,null,null,null,null,null,null],
+      [null,null,null,null,null,null,null,null],
+      [null,null,null,null,null,null,null,null],
+      [null,null,null,null,null,null,null,null],
+      ['wP','wP','wP','wP','wP','wP','wP','wP'],
+      ['wR','wN','wB','wQ','wK','wB','wN','wR']
+    ],
+    turn: 'w', selected: null, possible: [], history: [], gameOver: false
+  };
+  showScreen('chess-screen');
+  setChessSkin(chessSkin);
+  renderChess();
+  setChessStatus('Ваш хід (білі)');
+}
+
+function renderChess() {
+  const boardEl = document.getElementById('chess-board');
+  boardEl.className = 'board-' + (chessSkin || 'classic');
+  boardEl.innerHTML = '';
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const sq = document.createElement('div');
+      sq.className = 'square ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+      if (chess.selected && chess.selected.r === r && chess.selected.c === c) sq.classList.add('selected');
+      if (chess.possible.some(p => p.r === r && p.c === c)) sq.classList.add('possible');
+      const piece = chess.board[r][c];
+      if (piece) {
+        const span = document.createElement('span');
+        span.textContent = PIECES[piece];
+        span.style.position = 'relative';
+        span.style.lineHeight = '1';
+        if (piece[0] === 'b') {
+          span.style.color = '#050505';
+          span.style.webkitTextFillColor = '#050505';
+          span.style.fontWeight = '900';
+        } else {
+          span.style.color = '#f5f5f5';
+        }
+        sq.appendChild(span);
+        sq.classList.add(piece[0] === 'w' ? 'piece-white' : 'piece-black');
+        if (piece === 'wK' || piece === 'bK') {
+          const hat = document.createElement('span');
+          hat.className = 'king-hat';
+          hat.textContent = '🎅';
+          sq.appendChild(hat);
+        }
+      } else {
+        sq.innerHTML = '&nbsp;';
+      }
+      sq.onclick = () => chessClick(r, c);
+      boardEl.appendChild(sq);
+    }
+  }
+}
+function setChessStatus(t) { document.getElementById('chess-status').textContent = t; }
+
+function chessClick(r, c) {
+  if (chess.gameOver) return;
+  const myColor = (chess.online && chess.myColor) ? chess.myColor : 'w';
+  if (chess.turn !== myColor) return;
+
+  if (chess.selected) {
+    if (chess.possible.some(p => p.r === r && p.c === c)) {
+      const fr = chess.selected.r, fc = chess.selected.c;
+      makeMove(fr, fc, r, c);
+      chess.selected = null; chess.possible = [];
+      renderChess();
+      if (chess.online && isOnlineMatch) {
+        sendNet({ type: 'chess_move', fr, fc, tr: r, tc: c });
+        if (!chess.gameOver) setChessStatus('Хід суперника...');
+        return;
+      }
+      if (chess.gameOver) return;
+      setChessStatus('Хід бота...');
+      setTimeout(botChessMove, 400);
+      return;
+    }
+  }
+  if (chess.board[r][c] && chess.board[r][c][0] === myColor) {
+    chess.selected = { r, c };
+    chess.possible = getPossibleMoves(r, c);
+  } else { chess.selected = null; chess.possible = []; }
+  renderChess();
+}
+
+function getPossibleMoves(r, c) {
+  const piece = chess.board[r][c];
+  if (!piece) return [];
+  const color = piece[0], type = piece[1], moves = [], enemy = color === 'w' ? 'b' : 'w';
+  const add = (nr, nc) => {
+    if (nr < 0 || nr > 7 || nc < 0 || nc > 7) return false;
+    const t = chess.board[nr][nc];
+    if (!t) { moves.push({ r: nr, c: nc }); return true; }
+    if (t[0] === enemy) { moves.push({ r: nr, c: nc }); return false; }
+    return false;
+  };
+  if (type === 'P') {
+    const dir = color === 'w' ? -1 : 1, start = color === 'w' ? 6 : 1;
+    if (!chess.board[r + dir]?.[c]) {
+      moves.push({ r: r + dir, c });
+      if (r === start && !chess.board[r + 2 * dir]?.[c]) moves.push({ r: r + 2 * dir, c });
+    }
+    for (const dc of [-1, 1]) {
+      const t = chess.board[r + dir]?.[c + dc];
+      if (t && t[0] === enemy) moves.push({ r: r + dir, c: c + dc });
+    }
+  } else if (type === 'N') {
+    for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) add(r+dr, c+dc);
+  } else if (type === 'B' || type === 'Q') {
+    for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]])
+      for (let i = 1; i < 8; i++) if (!add(r+dr*i, c+dc*i)) break;
+  }
+  if (type === 'R' || type === 'Q') {
+    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]])
+      for (let i = 1; i < 8; i++) if (!add(r+dr*i, c+dc*i)) break;
+  } else if (type === 'K') {
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (dr || dc) add(r+dr, c+dc);
+  }
+  return moves.filter(m => {
+    const saved = chess.board[m.r][m.c], from = chess.board[r][c];
+    chess.board[m.r][m.c] = from; chess.board[r][c] = null;
+    const safe = !isInCheck(color);
+    chess.board[r][c] = from; chess.board[m.r][m.c] = saved;
+    return safe;
+  });
+}
+
+function isInCheck(color) {
+  let kr, kc;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++)
+    if (chess.board[r][c] === color + 'K') { kr = r; kc = c; }
+  const enemy = color === 'w' ? 'b' : 'w';
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = chess.board[r][c];
+    if (p && p[0] === enemy && getRawMoves(r, c).some(m => m.r === kr && m.c === kc)) return true;
+  }
+  return false;
+}
+
+function getRawMoves(r, c) {
+  const piece = chess.board[r][c];
+  if (!piece) return [];
+  const color = piece[0], type = piece[1], moves = [], enemy = color === 'w' ? 'b' : 'w';
+  const add = (nr, nc) => {
+    if (nr < 0 || nr > 7 || nc < 0 || nc > 7) return false;
+    const t = chess.board[nr][nc];
+    if (!t) { moves.push({ r: nr, c: nc }); return true; }
+    if (t[0] === enemy) { moves.push({ r: nr, c: nc }); return false; }
+    return false;
+  };
+  if (type === 'P') {
+    const dir = color === 'w' ? -1 : 1;
+    for (const dc of [-1, 1]) {
+      const t = chess.board[r + dir]?.[c + dc];
+      if (t && t[0] === enemy) moves.push({ r: r + dir, c: c + dc });
+    }
+  } else if (type === 'N') {
+    for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) add(r+dr, c+dc);
+  } else if (type === 'B' || type === 'Q') {
+    for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]])
+      for (let i = 1; i < 8; i++) if (!add(r+dr*i, c+dc*i)) break;
+  }
+  if (type === 'R' || type === 'Q') {
+    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]])
+      for (let i = 1; i < 8; i++) if (!add(r+dr*i, c+dc*i)) break;
+  } else if (type === 'K') {
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (dr || dc) add(r+dr, c+dc);
+  }
+  return moves;
+}
+
+function showChessFlash(kind) {
+  // kind: 'check' | 'mate'
+  const el = document.getElementById('chess-flash');
+  const text = document.getElementById('chess-flash-text');
+  el.classList.remove('check', 'mate', 'show');
+  void el.offsetWidth; // restart animation
+  if (kind === 'mate') {
+    text.textContent = 'МАТ';
+    el.classList.add('mate', 'show');
+    setTimeout(() => el.classList.remove('show', 'mate'), 5000);
+  } else {
+    text.textContent = 'ШАХ';
+    el.classList.add('check', 'show');
+    setTimeout(() => el.classList.remove('show', 'check'), 1000);
+  }
+}
+
+function makeMove(fr, fc, tr, tc) {
+  chess.history.push(JSON.parse(JSON.stringify(chess.board)));
+  const piece = chess.board[fr][fc];
+  if (piece[1] === 'P' && (tr === 0 || tr === 7)) chess.board[tr][tc] = piece[0] + 'Q';
+  else chess.board[tr][tc] = piece;
+  chess.board[fr][fc] = null;
+  chess.turn = chess.turn === 'w' ? 'b' : 'w';
+  const moves = allMoves(chess.turn);
+  const inCheck = isInCheck(chess.turn);
+  if (!moves.length) {
+    chess.gameOver = true;
+    if (inCheck) {
+      showChessFlash('mate');
+      const won = chess.turn === 'b';
+      setTimeout(() => {
+        showResult(won, won ? 'Мат! Ви перемогли 🏆' : 'Мат! Бот переміг');
+      }, 4800);
+    } else {
+      showResult(true, 'Пат — нічия');
+    }
+  } else if (inCheck) {
+    showChessFlash('check');
+  }
+}
+
+function allMoves(color) {
+  const list = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++)
+    if (chess.board[r][c] && chess.board[r][c][0] === color)
+      getPossibleMoves(r, c).forEach(m => list.push({ fr: r, fc: c, ...m }));
+  return list;
+}
+
+function botChessMove() {
+  if (chess.gameOver) return;
+  const moves = allMoves('b');
+  if (!moves.length) {
+    chess.gameOver = true;
+    if (isInCheck('b')) {
+      showChessFlash('mate');
+      setTimeout(() => showResult(true, 'Мат! Ви перемогли 🏆'), 4800);
+    } else showResult(true, 'Пат — нічия');
+    return;
+  }
+  let choice;
+  if (currentDifficulty === 'easy') choice = moves[Math.floor(Math.random() * moves.length)];
+  else {
+    moves.forEach(m => {
+      let score = Math.random() * 2;
+      const target = chess.board[m.r][m.c];
+      if (target) {
+        const vals = { P:1, N:3, B:3, R:5, Q:9, K:100 };
+        score += (vals[target[1]] || 0) * 10;
+      }
+      score += (3.5 - Math.abs(m.r - 3.5)) + (3.5 - Math.abs(m.c - 3.5));
+      if (currentDifficulty === 'hard') {
+        const saved = chess.board[m.r][m.c], from = chess.board[m.fr][m.fc];
+        chess.board[m.r][m.c] = from; chess.board[m.fr][m.fc] = null;
+        if (isInCheck('w')) score += 8;
+        chess.board[m.fr][m.fc] = from; chess.board[m.r][m.c] = saved;
+      }
+      m.score = score;
+    });
+    moves.sort((a, b) => b.score - a.score);
+    choice = moves[Math.floor(Math.random() * Math.min(currentDifficulty === 'hard' ? 3 : 6, moves.length))];
+  }
+  makeMove(choice.fr, choice.fc, choice.r, choice.c);
+  chess.selected = null; chess.possible = [];
+  renderChess();
+  if (!chess.gameOver) setChessStatus('Ваш хід (білі)');
+}
+
+function chessUndo() {
+  if (chess.history.length < 2) return;
+  chess.history.pop();
+  chess.board = chess.history.pop();
+  chess.turn = 'w'; chess.selected = null; chess.possible = []; chess.gameOver = false;
+  renderChess();
+  setChessStatus('Ваш хід (білі)');
+}
+
+// ========== INIT ==========
+createSnowflakes();
+if (!tryAutoLogin()) showScreen('auth-screen');
+</script>
+</body>
+</html>
